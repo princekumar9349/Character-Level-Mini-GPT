@@ -34,6 +34,7 @@ ENV DJANGO_DEBUG=0 \
     DJANGO_ALLOWED_HOSTS=".hf.space,.onrender.com,localhost,127.0.0.1" \
     DJANGO_CSRF_TRUSTED_ORIGINS="https://*.hf.space,https://*.onrender.com" \
     DJANGO_BEHIND_HTTPS=1 \
+    DJANGO_EMBEDDABLE=1 \
     DJANGO_DB_PATH=/tmp/db.sqlite3 \
     PORT=7860
 

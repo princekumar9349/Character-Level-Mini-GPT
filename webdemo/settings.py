@@ -97,6 +97,16 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+# Hugging Face Spaces shows the app inside an <iframe> on huggingface.co. That
+# needs two things Django refuses by default: no X-Frame-Options: DENY header,
+# and cookies marked SameSite=None so the CSRF cookie the Generate button reads
+# is still set and sent from a cross-site frame. SameSite=None requires Secure,
+# so this only takes effect together with DJANGO_BEHIND_HTTPS.
+if _env_flag("DJANGO_EMBEDDABLE") and _env_flag("DJANGO_BEHIND_HTTPS"):
+    MIDDLEWARE.remove('django.middleware.clickjacking.XFrameOptionsMiddleware')
+    CSRF_COOKIE_SAMESITE = "None"
+    SESSION_COOKIE_SAMESITE = "None"
+
 ROOT_URLCONF = 'webdemo.urls'
 
 TEMPLATES = [

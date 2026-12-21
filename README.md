@@ -113,6 +113,22 @@ Every "Generate" click is also logged to SQLite (`demo.GenerationLog`) --
 visible at `/admin/` after creating a superuser with
 `python manage.py createsuperuser`.
 
+## Deploy (Hugging Face Spaces, free)
+
+The `Dockerfile` serves the demo with gunicorn and NumPy-only inference (no
+PyTorch in the image). To publish it:
+
+1. Create a Space at https://huggingface.co/new-space: SDK **Docker**,
+   template **Blank**, hardware **CPU basic (free)**.
+2. Create an access token with **write** permission at
+   https://huggingface.co/settings/tokens.
+3. Commit your changes, then run
+   `.\scripts\deploy-hf.ps1 -Space <hf-username>/<space-name>`.
+   When git asks for credentials, the username is your HF username and the
+   password is the token.
+
+The app is then live at `https://<hf-username>-<space-name>.hf.space`.
+
 ## 4. Viva talking points (mapped to files)
 
 | Concept | Where |
