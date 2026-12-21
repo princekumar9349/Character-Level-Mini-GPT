@@ -1,0 +1,10 @@
+# TRAINING dependencies. Install these to run model/train.py or the parity
+# test; they are not needed to serve the web demo.
+-r requirements.txt
+
+# CPU build is fine -- there is no CUDA code path anywhere in model/.
+# Install from the CPU index to avoid pulling ~3GB of NVIDIA libraries:
+#   pip install -r requirements-train.txt \
+#       --index-url https://download.pytorch.org/whl/cpu \
+#       --extra-index-url https://pypi.org/simple
+torch>=2.2,<3.0

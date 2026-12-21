@@ -10,7 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -19,13 +22,53 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
+def _env_flag(name, default=False):
+    """Read a boolean from the environment ('1', 'true', 'yes', 'on')."""
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_list(name, default=""):
+    """Read a comma-separated list from the environment."""
+    return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
+
+
+# Local development stays zero-config: with no environment variables set at
+# all, these fall back to exactly the dev values this project started with.
+# Deployment (see Dockerfile) flips them by setting the variables instead of
+# editing this file, so the same settings module serves both.
+DEBUG = _env_flag("DJANGO_DEBUG", default=True)
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-9!9^+xf3cqra(yc1kv$qyfo3e8m33b1r8tf-=z^&y-f&6v*3dq'
+# In deployment set DJANGO_SECRET_KEY. If it is missing in a non-debug run we
+# generate a throwaway key rather than fall back to the committed dev one --
+# the app still boots, sessions just reset on restart.
+_DEV_SECRET_KEY = "django-insecure-9!9^+xf3cqra(yc1kv$qyfo3e8m33b1r8tf-=z^&y-f&6v*3dq"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or (
+    _DEV_SECRET_KEY if DEBUG else get_random_secret_key()
+)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# A leading dot matches every subdomain, e.g. '.hf.space' covers
+# '<user>-<space>.hf.space'.
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+# The Generate button POSTs via fetch(), so the host must also be trusted for
+# CSRF once the app is served from a real domain behind a proxy.
+CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+# Hugging Face Spaces (and most PaaS hosts) terminate TLS at a proxy and
+# forward plain HTTP, so Django needs to be told the original scheme before
+# it will accept secure cookies.
+if _env_flag("DJANGO_BEHIND_HTTPS"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    # One hour, and deliberately NOT includeSubDomains: on a shared host like
+    # *.onrender.com or *.hf.space, claiming subdomains is not ours to claim.
+    SECURE_HSTS_SECONDS = 3600
 
 
 # Application definition
@@ -42,6 +85,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serves collected static files straight from the WSGI process. Django's
+    # own static handler only runs when DEBUG=True, so without this the CSS
+    # and JS 404 the moment the app is deployed.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -76,7 +123,9 @@ WSGI_APPLICATION = 'webdemo.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Containers usually have a read-only or throwaway app directory, so the
+        # SQLite file can be pointed somewhere writable via DJANGO_DB_PATH.
+        'NAME': os.environ.get('DJANGO_DB_PATH') or BASE_DIR / 'db.sqlite3',
     }
 }
 
@@ -116,6 +165,20 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# `manage.py collectstatic` gathers demo/static/ into here; WhiteNoise serves
+# it. Gitignored -- it is a build artifact, regenerated on every deploy.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        # Compresses and fingerprints filenames so browsers can cache forever.
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

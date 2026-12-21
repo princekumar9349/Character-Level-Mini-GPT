@@ -1,9 +1,14 @@
-# Core ML
-torch>=2.2,<3.0        # CPU build is fine -- see README for the CPU-only install command
+# RUNTIME dependencies -- what the deployed web demo actually needs.
+# PyTorch is deliberately absent: inference runs on model/numpy_gpt.py, a
+# NumPy reimplementation of the same forward pass, verified against PyTorch
+# by tests/test_numpy_parity.py. See requirements-train.txt for training.
 
-# Web demo
 Django>=5.0,<6.0
+numpy>=1.26
 
-# Optional: only needed if you use the matplotlib-based image export
-# instead of / in addition to the in-browser Chart.js charts.
-matplotlib>=3.8
+# Serves the collected static files from the app process, so no separate web
+# server or CDN is needed. Harmless in local development.
+whitenoise>=6.6
+
+# Production WSGI server (replaces `manage.py runserver`).
+gunicorn>=22.0
