@@ -1,14 +1,14 @@
-# Deploy the committed HEAD to a Hugging Face Space (Docker SDK).
+# Deploy the committed HEAD to a Hugging Face Space (SDK: gradio).
 #
 #   .\scripts\deploy-hf.ps1 -Space <hf-username>/<space-name>
 #   .\scripts\deploy-hf.ps1 -Space <hf-username>/<space-name> -DryRun
 #
-# Why a snapshot instead of pushing this repo's history: Hugging Face rejects
-# binary files that are not stored through LFS/Xet, and this repo's history
-# already has checkpoints committed as plain blobs. So the script exports HEAD
-# into a temp folder, makes a fresh one-commit repo there with the weights in
-# LFS and the Spaces config header on the README, and force-pushes that. This
-# repo and its GitHub remote are left untouched.
+# The Space only needs app.py, the NumPy inference code, the exported weights
+# and the training logs -- not Django, PyTorch or the training corpus. So the
+# script copies just those files out of HEAD into a temp folder, adds the
+# Space's README header and a two-line requirements.txt, stores the weights
+# through LFS (Hugging Face rejects plain binary files), and force-pushes that
+# as one commit. This repo and its GitHub remote are left untouched.
 #
 # Git asks for Hugging Face credentials on the first push: username = your HF
 # username, password = an access token with "write" permission
@@ -25,6 +25,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Files the Space needs, as paths in the repo.
+$files = @(
+    'app.py',
+    'model/__init__.py',
+    'model/config.py',
+    'model/numpy_gpt.py',
+    'checkpoints/model_weights.npz',
+    'checkpoints/model_meta.json',
+    'logs/loss_history.json',
+    'logs/samples.json'
+)
+$gradioVersion = '6.34.0'
+
 $root = (git rev-parse --show-toplevel).Trim()
 if (git -C $root status --porcelain) {
     Write-Warning "You have uncommitted changes; only what is committed (HEAD) gets deployed."
@@ -35,35 +48,37 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ("hf-space-" + [Guid]::NewGuid().ToS
 New-Item -ItemType Directory -Path $tmp | Out-Null
 
 try {
-    # Export tracked files only (no db.sqlite3, staticfiles/, venvs, ...).
     $tar = Join-Path $tmp 'src.tar'
-    git -C $root archive --format=tar -o $tar HEAD
+    git -C $root archive --format=tar -o $tar HEAD -- $files
+    if ($LASTEXITCODE -ne 0) { throw "git archive failed -- is app.py committed?" }
     tar -xf $tar -C $tmp
     Remove-Item $tar
 
-    # The PyTorch checkpoint is only a fallback; the app serves from the
-    # NumPy weights (checkpoints/model_weights.npz).
-    Remove-Item (Join-Path $tmp 'checkpoints/model.pt') -ErrorAction SilentlyContinue
-
-    # Spaces reads its config from YAML front matter at the top of README.md.
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $emoji = [char]::ConvertFromUtf32(0x1F3AD)
-    $header = @"
+    $readme = @"
 ---
 title: Character-Level Mini-GPT
 emoji: $emoji
 colorFrom: indigo
 colorTo: purple
-sdk: docker
-app_port: 7860
+sdk: gradio
+sdk_version: $gradioVersion
+app_file: app.py
 pinned: false
 short_description: A tiny GPT built from scratch, trained on Shakespeare
 ---
 
+# Character-Level Mini-GPT
+
+A small GPT-style transformer written from scratch in PyTorch and trained on
+Tiny Shakespeare, served here with a pure-NumPy forward pass.
+
+Source code: https://github.com/princekumar9349/Character-Level-Mini-GPT
 "@
-    $readme = Join-Path $tmp 'README.md'
-    [IO.File]::WriteAllText($readme, ($header -replace "`r`n", "`n") + [IO.File]::ReadAllText($readme), $utf8)
-    [IO.File]::WriteAllText((Join-Path $tmp '.gitattributes'), "*.npz filter=lfs diff=lfs merge=lfs -text`n*.pt filter=lfs diff=lfs merge=lfs -text`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $tmp 'README.md'), ($readme -replace "`r`n", "`n"), $utf8)
+    [IO.File]::WriteAllText((Join-Path $tmp 'requirements.txt'), "numpy>=1.26`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $tmp '.gitattributes'), "*.npz filter=lfs diff=lfs merge=lfs -text`n", $utf8)
 
     Push-Location $tmp
     try {
@@ -72,9 +87,9 @@ short_description: A tiny GPT built from scratch, trained on Shakespeare
         git add -A
         git commit -q -m "Deploy $rev"
         if ($DryRun) {
+            git ls-files
+            Write-Host "LFS:"
             git lfs ls-files
-            git ls-files | Measure-Object | ForEach-Object { "$($_.Count) files in snapshot" }
-            Get-Content README.md -TotalCount 12
             return
         }
         Write-Host "Pushing $rev to https://huggingface.co/spaces/$Space ..."
@@ -83,12 +98,9 @@ short_description: A tiny GPT built from scratch, trained on Shakespeare
     }
     finally { Pop-Location }
 
-    $sub = $Space.Replace('/', '-').Replace('_', '-').Replace('.', '-').ToLower()
     Write-Host ""
-    Write-Host "Pushed. The Space builds for a few minutes; watch it at:"
+    Write-Host "Pushed. The Space takes a minute or two to build; open it at:"
     Write-Host "  https://huggingface.co/spaces/$Space"
-    Write-Host "Direct app URL (best for a resume):"
-    Write-Host "  https://$sub.hf.space"
 }
 finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
