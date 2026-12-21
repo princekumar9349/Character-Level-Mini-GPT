@@ -1,0 +1,154 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini-GPT from Scratch -- Interactive Demo</title>
+  <link rel="stylesheet" href="{% static 'demo/style.css' %}">
+  <!-- Chart.js via CDN, used for the loss curve and the next-char probability bar chart. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<!-- No visible form here -- the "Generate" button uses a plain fetch() call,
+     not a form submit. Rendering the csrf token tag below is still needed:
+     it is what makes Django set the csrftoken cookie, which script.js reads
+     and sends back as the X-CSRFToken header on every POST. -->
+<div style="display:none">{% csrf_token %}</div>
+
+<header>
+  <h1>Character-Level Mini-GPT -- Built from Scratch</h1>
+  <p>
+    vocab_size={{ vocab_size }} &middot; block_size={{ block_size }} &middot;
+    n_embd={{ n_embd }} &middot; n_head={{ n_head }} &middot; n_layer={{ n_layer }}
+    &middot; device=CPU
+  </p>
+</header>
+
+<main>
+
+  {% if not model_ready %}
+  <div class="panel">
+    <h2>Model not loaded</h2>
+    <p class="hint">{{ load_error }}</p>
+    <p class="hint">Run <code>python -m model.train</code> from the project root, then restart <code>python manage.py runserver</code>.</p>
+  </div>
+  {% endif %}
+
+  <!-- 1. PROMPT + GENERATE ------------------------------------------------ -->
+  <section class="panel">
+    <h2>1. Generate text, character by character</h2>
+    <p class="hint">
+      This calls the trained model's autoregressive generation loop: predict one
+      character, sample it, append it, repeat. Temperature controls how "safe" vs
+      "adventurous" the sampling is; top-k restricts sampling to only the k most
+      likely next characters.
+    </p>
+
+    <label for="prompt-input">Prompt (only characters seen during training are accepted)</label>
+    <textarea id="prompt-input" rows="2" placeholder="Type a short prompt...">Once there was</textarea>
+
+    <div class="controls-grid">
+      <div>
+        <label for="temperature">Temperature: <span class="slider-value" id="temperature-value">0.80</span></label>
+        <input type="range" id="temperature" min="0.1" max="2.0" step="0.05" value="0.8">
+      </div>
+      <div>
+        <label for="top-k">Top-k</label>
+        <input type="text" id="top-k" value="20">
+      </div>
+      <div>
+        <label for="max-new-tokens">Characters to generate</label>
+        <input type="text" id="max-new-tokens" value="150">
+      </div>
+    </div>
+
+    <button id="generate-btn" {% if not model_ready %}disabled{% endif %}>Generate</button>
+    <span class="badge" id="status-badge">idle</span>
+
+    <p class="hint" style="margin-top:1rem;">Output</p>
+    <pre id="output-box" class="mono-output"></pre>
+  </section>
+
+  <!-- 2. TOKENIZATION ------------------------------------------------------ -->
+  <section class="panel">
+    <h2>2. Tokenization (character-level)</h2>
+    <p class="hint">
+      Every unique character in the training corpus gets one integer id.
+      There is no sub-word merging like real GPT tokenizers use -- this keeps
+      the encode/decode step trivial to explain.
+    </p>
+    <p class="hint">Fixed demo string <code>"{{ demo_prompt }}"</code> encoded:</p>
+    <div id="demo-tokenization"></div>
+
+    <p class="hint" style="margin-top:1rem;">Your last generated prompt, encoded:</p>
+    <div id="prompt-tokenization"></div>
+  </section>
+
+  <!-- 3. TRAINING LOSS CURVE ------------------------------------------------ -->
+  <section class="panel">
+    <h2>3. Training loss curve</h2>
+    <p class="hint">
+      Cross-entropy loss on random batches of train vs. validation data, logged
+      every <code>eval_interval</code> steps during <code>model/train.py</code>.
+      A steadily falling curve is the direct evidence that gradient descent is
+      improving the model's next-character predictions.
+    </p>
+    <canvas id="loss-chart" height="90"></canvas>
+  </section>
+
+  <!-- 4. BEFORE vs AFTER TRAINING -------------------------------------------- -->
+  <section class="panel">
+    <h2>4. Before vs. after training (same untrained-weights vs. trained-weights model)</h2>
+    <p class="hint">
+      Both samples were generated the same way (temperature 0.9, top-k 20), the
+      only difference is whether the weights had been trained yet. This is the
+      clearest single piece of evidence that "learning" happened at all.
+    </p>
+    <div class="side-by-side">
+      <div>
+        <p class="label-before hint">BEFORE training (random weights)</p>
+        <pre class="mono-output">{{ samples.before_training }}</pre>
+      </div>
+      <div>
+        <p class="label-after hint">AFTER training ({{ samples.max_iters|default:"?" }} iterations)</p>
+        <pre class="mono-output">{{ samples.after_training }}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. NEXT-CHAR PROBABILITY ------------------------------------------------ -->
+  <section class="panel">
+    <h2>5. Next-character probability distribution</h2>
+    <p class="hint">
+      The top-10 candidates for the character immediately after your prompt (the
+      first step of the "Generate" run above) -- straight out of the softmax
+      over the model's final logits.
+    </p>
+    <canvas id="prob-chart" height="110"></canvas>
+  </section>
+
+  <!-- 6. ATTENTION HEATMAP ------------------------------------------------ -->
+  <section class="panel">
+    <h2>6. Attention heatmap (last transformer block, averaged over heads)</h2>
+    <p class="hint">
+      Row = the character asking "what should I look at?" (its Query). Column =
+      a character it can attend to (its Key). Darker blue = higher attention
+      weight. Notice the lower-triangular shape: the causal mask forbids any
+      row from attending to a column that comes AFTER it in the sequence.
+    </p>
+    <div id="attn-heatmap"></div>
+  </section>
+
+</main>
+
+<footer>Final-year project demo &middot; PyTorch (from scratch) + Django &middot; CPU-only</footer>
+
+{{ demo_tokenization|json_script:"demo-tok-data" }}
+{{ loss_history_json|json_script:"loss-history-data" }}
+<script>
+  window.DEMO_TOKENIZATION = JSON.parse(document.getElementById("demo-tok-data").textContent);
+  window.LOSS_HISTORY = JSON.parse(document.getElementById("loss-history-data").textContent);
+</script>
+<script src="{% static 'demo/script.js' %}"></script>
+</body>
+</html>

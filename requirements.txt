@@ -1,0 +1,9 @@
+# Core ML
+torch>=2.2,<3.0        # CPU build is fine -- see README for the CPU-only install command
+
+# Web demo
+Django>=5.0,<6.0
+
+# Optional: only needed if you use the matplotlib-based image export
+# instead of / in addition to the in-browser Chart.js charts.
+matplotlib>=3.8
