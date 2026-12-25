@@ -12,9 +12,9 @@
 # TWO BACKENDS, same maths, picked automatically:
 #
 #   1. NumPy (model/numpy_gpt.py) -- used when checkpoints/model_weights.npz
-#      exists. This is the deployment path: ~45MB resident instead of
-#      ~700MB, because PyTorch never gets imported. tests/test_numpy_parity.py
-#      asserts it produces the same logits as PyTorch.
+#      exists. This is the deployment path: it uses far less memory because
+#      PyTorch never gets imported. tests/test_numpy_parity.py asserts it
+#      produces the same logits as PyTorch.
 #
 #   2. PyTorch (model/generate.py) -- the fallback, used when only
 #      checkpoints/model.pt is present. This is what you get straight after

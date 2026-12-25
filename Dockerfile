@@ -19,9 +19,8 @@ WORKDIR /home/user/app
 # Dependencies first so Docker can cache this layer across code changes.
 # requirements.txt is the RUNTIME set only -- Django, NumPy, WhiteNoise,
 # gunicorn. PyTorch is not installed here at all: inference runs through
-# model/numpy_gpt.py. That keeps the image around 150MB instead of ~2GB and
-# the running container under 100MB of memory, which is what lets this fit a
-# free tier.
+# model/numpy_gpt.py. That keeps the image and its memory use much smaller,
+# which is what lets this fit a free tier.
 COPY --chown=user requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

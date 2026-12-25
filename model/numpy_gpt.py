@@ -5,9 +5,9 @@
 # Training needs autograd, so model/gpt.py stays in PyTorch. Inference does
 # not: a forward pass through this model is a fixed sequence of matrix
 # multiplies, two LayerNorms per block, a softmax and a GELU. All of that is
-# ~15 lines of NumPy each, and running it here instead of in PyTorch takes the
-# deployed app's memory from roughly 700MB to under 100MB -- the difference
-# between needing paid hosting and not.
+# ~15 lines of NumPy each. Loading the model and running one forward pass took
+# 39MB of resident memory here versus 226MB in PyTorch (measured on a Windows
+# laptop, model process only).
 #
 # Correctness is not assumed. tests/test_numpy_parity.py asserts that the
 # logits this file produces match PyTorch's to within float32 tolerance for

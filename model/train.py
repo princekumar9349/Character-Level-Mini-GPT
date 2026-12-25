@@ -81,7 +81,7 @@ def main():
     # ---- 1. Data + tokenizer -------------------------------------------------
     text = config.DATA_PATH.read_text(encoding="utf-8")
     tokenizer = CharTokenizer(text)
-    demo_print(text, tokenizer)  # prints the tokenization demo requested for the viva
+    demo_print(text, tokenizer)  # prints a short tokenization demo
 
     train_data, val_data = load_and_split(text, tokenizer, val_fraction=0.1)
     print(f"Train chars: {len(train_data)} | Val chars: {len(val_data)} | Vocab size: {tokenizer.vocab_size}")

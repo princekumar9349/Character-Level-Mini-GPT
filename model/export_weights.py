@@ -4,8 +4,8 @@
 # holding the vocab and the architecture it was trained with.
 #
 # Why: checkpoints/model.pt can only be read by PyTorch, and PyTorch is a
-# ~700MB-resident dependency that exists purely to run 813k parameters'
-# worth of matrix multiplies at inference time. Exporting the weights lets
+# large dependency that exists purely to run 817k parameters' worth of
+# matrix multiplies at inference time. Exporting the weights lets
 # the web demo run the same forward pass on NumPy alone (see
 # model/numpy_gpt.py), which is what makes the app deployable on a free tier.
 #

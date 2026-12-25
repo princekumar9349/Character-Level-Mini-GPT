@@ -3,8 +3,7 @@
 # THE GPT MODEL, BUILT FROM SCRATCH.
 #
 # This is a minimal decoder-only Transformer, the same family of architecture
-# that powers GPT-2/3/4 and ChatGPT (just far smaller). Reading order for a
-# viva walkthrough:
+# that powers GPT-2/3/4 and ChatGPT (just far smaller). Suggested reading order:
 #   1. Head                    -> one attention head (Q, K, V, causal mask)
 #   2. MultiHeadAttention       -> several Heads run in parallel, concatenated
 #   3. FeedForward              -> per-token MLP applied after attention

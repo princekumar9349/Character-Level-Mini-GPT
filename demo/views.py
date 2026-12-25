@@ -9,8 +9,7 @@
 #                        text, the prompt's tokenization, the next-character
 #                        probability distribution and the attention heatmap
 #                        for the FIRST generated character (the step right
-#                        after the prompt -- the simplest one to reason about
-#                        live in a viva).
+#                        after the prompt -- the simplest one to reason about).
 # -----------------------------------------------------------------------------
 import json
 

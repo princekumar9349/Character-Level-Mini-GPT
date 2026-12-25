@@ -13,20 +13,41 @@ The model is tiny on purpose so it trains on a plain CPU laptop with 8GB RAM
 in well under half an hour. The point is to make every internal step visible
 and easy to explain.
 
+## Results
+
+| | |
+|---|---|
+| Parameters | 816,705 |
+| Training | 5,000 AdamW steps on CPU, Tiny Shakespeare (1.1M characters) |
+| Validation loss | 4.20 before training, 1.65 after |
+| Memory for inference | 226 MB with PyTorch, 39 MB with NumPy |
+
+The live demo does not use PyTorch. `model/numpy_gpt.py` reimplements the
+forward pass in pure NumPy, and `tests/test_numpy_parity.py` checks its output
+against the PyTorch model (largest logit difference measured: 7.3e-6).
+
+Memory is the resident size of a process that loads the model and runs one
+forward pass, measured on a Windows laptop. The web server is not included.
+
 ## Folder structure
 
 ```
 .
 ├── data/
 │   └── input.txt            # training corpus (plain text, replace freely)
-├── model/                    # all PyTorch code -- the "core" of the project
+├── app.py                     # Gradio app that runs on Hugging Face Spaces
+├── model/                    # the "core" of the project
 │   ├── config.py             # single source of truth for hyperparameters/paths
 │   ├── tokenizer.py           # char-level tokenizer (encode/decode, 90/10 split)
 │   ├── gpt.py                 # the GPT model itself (attention, blocks, etc.)
 │   ├── train.py                # training loop (AdamW, loss logging, checkpoint)
-│   └── generate.py             # autoregressive generation + attention capture
+│   ├── generate.py             # autoregressive generation + attention capture
+│   ├── export_weights.py       # converts model.pt to NumPy weights
+│   └── numpy_gpt.py            # the same forward pass in pure NumPy (used by the demos)
 ├── checkpoints/
-│   └── model.pt                # saved weights + vocab (created by train.py)
+│   ├── model.pt                # saved weights + vocab (created by train.py)
+│   ├── model_weights.npz       # NumPy weights (created by export_weights.py)
+│   └── model_meta.json         # vocab + architecture for the NumPy weights
 ├── logs/
 │   ├── loss_history.json        # train/val loss per eval step (created by train.py)
 │   └── samples.json              # before/after-training text samples
@@ -38,8 +59,14 @@ and easy to explain.
 │   ├── templates/demo/index.html    # the single demo page
 │   └── static/demo/                  # style.css + script.js (Chart.js via CDN)
 ├── webdemo/                    # Django project settings (urls.py, settings.py)
+├── tests/
+│   └── test_numpy_parity.py     # checks NumPy output against PyTorch
+├── scripts/
+│   └── deploy-hf.ps1             # uploads the Gradio app to Hugging Face
+├── Dockerfile
 ├── manage.py
-├── requirements.txt
+├── requirements.txt            # to run the web demo (no PyTorch)
+├── requirements-train.txt      # to train the model (adds PyTorch)
 └── db.sqlite3                  # created by `manage.py migrate`
 ```
 
@@ -51,18 +78,28 @@ venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 ```
 
-`requirements.txt` installs the default (CPU) PyTorch build from PyPI, which
-is exactly what this project needs -- there is no CUDA/GPU code path anywhere
-in `model/`.
+That is all the web demo needs: trained weights are included, so you can skip
+to step 3. PyTorch is only needed for training and for the parity test:
+
+```bash
+pip install -r requirements-train.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+```
+
+This installs the CPU build. There is no CUDA/GPU code path anywhere in
+`model/`.
 
 ## 2. Train the model
 
 ```bash
 python -m model.train                     # default: 3000 iterations
-python -m model.train --max_iters 5000    # override from the command line
+python -m model.train --max_iters 5000    # what the included weights used
+python -m model.export_weights            # then update the weights the demo uses
 ```
 
-What this prints/produces:
+Do not skip the export step. The web demo loads `model_weights.npz` when it
+exists, so without it you would still see the previous model.
+
+What training prints/produces:
 - A **tokenizer demo** (vocab, one encode/decode round trip).
 - An **untrained sample** (pure gibberish -- random weights).
 - **Train/val loss** every 250 steps (`--eval_interval` to change).
@@ -75,7 +112,13 @@ What this prints/produces:
   typical laptop CPU with the default model size).
 
 Swap in a bigger/different `data/input.txt` any time -- just retrain
-afterwards so the checkpoint's vocab matches the new file.
+and export afterwards so the vocab matches the new file.
+
+To check that the NumPy version still matches PyTorch:
+
+```bash
+python -m tests.test_numpy_parity
+```
 
 ## 3. Run the web demo
 
@@ -151,6 +194,7 @@ The `Dockerfile` is still there for Docker hosts (Render, or a paid Docker Space
 | AdamW training loop, loss logging | `model/train.py` -> `main` |
 | Temperature + top-k sampling | `model/generate.py` -> `_filter_top_k`, `generate` |
 | Returning attention weights for visualization | `model/gpt.py` (`return_attention=True`) and `model/generate.py` -> `generate_with_details` |
+| Same forward pass without PyTorch | `model/numpy_gpt.py`, checked by `tests/test_numpy_parity.py` |
 | Loading the model once, not per-request | `demo/apps.py`, `demo/model_loader.py` |
 
 ## Model configuration

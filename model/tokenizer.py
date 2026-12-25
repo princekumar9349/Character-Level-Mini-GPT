@@ -7,7 +7,7 @@
 # tokenizers (Byte-Pair Encoding) with ~50k+ vocab entries. Here we use the
 # simplest possible tokenizer: every UNIQUE CHARACTER in the training text
 # is one token. This keeps the vocabulary tiny (~60-100 tokens) and makes
-# the encode/decode step trivial to explain in a viva.
+# the encode/decode step trivial to explain.
 # -----------------------------------------------------------------------------
 import json
 import torch
@@ -67,7 +67,7 @@ def load_and_split(text: str, tokenizer: CharTokenizer, val_fraction: float = 0.
 
 def demo_print(text: str, tokenizer: CharTokenizer, sample_len: int = 40):
     """Prints a short before/after demonstration of tokenization, useful to
-    show in a viva: raw text -> list of ids -> decoded text (round trip)."""
+    see the round trip: raw text -> list of ids -> decoded text."""
     sample = text[:sample_len]
     ids = tokenizer.encode(sample)
     decoded = tokenizer.decode(ids)
