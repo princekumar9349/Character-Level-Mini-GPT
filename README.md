@@ -2,7 +2,7 @@
 
 **[Try the live demo on Hugging Face Spaces](https://huggingface.co/spaces/prince7624/mini-gpt)**
 
-A final-year project that builds a small GPT-style language model **from
+A personal project that builds a small GPT-style language model **from
 scratch in PyTorch** (no `transformers` library, no pretrained weights) and
 exposes it through a **Django** web page so every mechanism -- tokenization,
 embeddings, causal self-attention, autoregressive generation -- can be shown
