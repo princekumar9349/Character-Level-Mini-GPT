@@ -11,7 +11,7 @@ live, not just described.
 The goal of this project is explicitly **not** state-of-the-art text quality.
 The model is tiny on purpose so it trains on a plain CPU laptop with 8GB RAM
 in well under half an hour. The point is to make every internal step visible
-and explainable in a viva.
+and easy to explain.
 
 ## Folder structure
 
@@ -91,8 +91,8 @@ Open `http://127.0.0.1:8000/`.
 with Django's default dev server (`runserver`), which is single-process.
 If you ever deploy this behind a multi-worker WSGI server (e.g. `gunicorn -w
 4`), each worker process would load its own copy of the model into memory --
-fine for a ~1MB checkpoint like this one, but worth mentioning if asked in a
-viva about how this would need to change for production scale.
+fine for a small checkpoint like this one (about 3MB), but something that
+would need to change at production scale.
 
 If port 8000 is already busy on your machine, run on another port:
 `python manage.py runserver 8001`.
@@ -136,7 +136,7 @@ To try it locally first: `pip install gradio numpy` then `python app.py`.
 
 The `Dockerfile` is still there for Docker hosts (Render, or a paid Docker Space).
 
-## 4. Viva talking points (mapped to files)
+## 4. Key concepts (mapped to files)
 
 | Concept | Where |
 |---|---|
